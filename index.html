@@ -73,9 +73,9 @@ dialog h2{margin:0;font-size:22px}.hd{display:flex;justify-content:space-between
 <script>
 {
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const VER="1224-3",SEED=[];
+const VER="1224-4",SEED=[];
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let PJ=ls.get("pj",SEED),cur=ls.get("cur",""),manual=0,pos=null,addr=null,shots=[],stream=null,busy=false,posErr="";
+let PJ=ls.get("pj",SEED),cur=ls.get("cur",""),manual=0,pos=null,addr=null,shots=[],stream=null,busy=false,posErr="",SY=ls.get("sy",null);
 if(!PJ.some(p=>p.id===cur))cur=(PJ[0]||{}).id||"";
 const P=()=>PJ.find(p=>p.id===cur);
 const say=(t,e)=>{$("#st").textContent=t;$("#st").className=e?"e":""};
@@ -118,12 +118,12 @@ function pv(){const v=$("#v"),e=$("#pv"),q=Math.min(v.clientWidth/v.videoWidth,v
   e.innerHTML=k.o.map(([s,i])=>`<div>${i?esc(s):`<b>${esc(s)}</b>`}</div>`).join("")}
 
 /* EXIF：時間、座標、工程代號，讓看板能自動歸檔 */
-function exif(d,g,pid){
+function exif(d,g,pid,pn){
   const te=new TextEncoder(),asc=s=>[...te.encode(s),0],u16=n=>[n>>8&255,n&255],u32=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255],rat=(...r)=>r.flatMap(([a,b])=>[...u32(a),...u32(b)]);
   const dt=`${d.getFullYear()}:${z(d.getMonth()+1)}:${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
   const ifd=(es,at)=>{es.sort((a,b)=>a[0]-b[0]);let data=[],off=at+2+es.length*12+4,o=u16(es.length);for(const[t,y,n,b]of es){o.push(...u16(t),...u16(y),...u32(n));if(b.length<=4)o.push(...b,...Array(4-b.length).fill(0));else{o.push(...u32(off+data.length));data.push(...b);if(data.length&1)data.push(0)}}return[...o,0,0,0,0,...data]};
   const A=(t,s)=>{const b=asc(s);return[t,2,b.length,b]};
-  const main=(e,p)=>[A(270,pid),A(305,"SITECAM-STAMPED"),A(306,dt),[274,3,1,u16(1)],[34665,4,1,u32(e)],...(g?[[34853,4,1,u32(p)]]:[])];
+  const main=(e,p)=>[A(270,pn),A(305,("SITECAM-STAMPED "+pid).trim()),A(306,dt),[274,3,1,u16(1)],[34665,4,1,u32(e)],...(g?[[34853,4,1,u32(p)]]:[])];
   const n0=ifd(main(0,0),8).length,ea=8+n0,off=-d.getTimezoneOffset(),tz=(off<0?"-":"+")+z(Math.abs(off)/60|0)+":"+z(Math.abs(off)%60),ex=ifd([A(36867,dt),A(36868,dt),A(36881,tz)],ea),ga=ea+ex.length;let gp=[];
   if(g){const q=v=>{v=Math.abs(v);const D=v|0,M=(v-D)*60|0;return rat([D,1],[M,1],[Math.round(((v-D)*60-M)*600000),10000])};gp=ifd([[0,1,4,[2,3,0,0]],A(1,g.lat<0?"S":"N"),[2,5,3,q(g.lat)],A(3,g.lng<0?"W":"E"),[4,5,3,q(g.lng)]],ga)}
   const t=[0x4d,0x4d,0,42,0,0,0,8,...ifd(main(ea,ga),8),...ex,...gp],h=[69,120,105,102,0,0,...t];
@@ -135,15 +135,17 @@ const jpg=(c,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("照片轉換
 const idb=new Promise((ok,no)=>{const r=indexedDB.open("sitecam",1);r.onupgradeneeded=()=>r.result.createObjectStore("s",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});idb.catch(()=>{});
 const tx=async(m,f)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction("s",m),r=f(t.objectStore("s"));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error||Error("空間不足"))})};
 const wrap=s=>{const b=new Blob([s.buf],{type:"image/jpeg"});return Object.assign(s,{file:new File([b],s.name,{type:"image/jpeg",lastModified:s.t}),url:URL.createObjectURL(b)})};
-function tray(){const n=shots.filter(s=>!s.saved).length,l=shots[shots.length-1];$("#tr span").textContent=n||"";$("#tr").style.backgroundImage=l?`url(${l.url})`:"none";$("#tr").setAttribute("aria-label",`已拍照片，${n} 張還沒存到相簿`)}
+const need=s=>SY&&!s.up&&s.t>=SY.t,done=s=>s.up||s.saved&&!need(s);
+function tray(){const n=shots.filter(s=>!done(s)).length,l=shots[shots.length-1];$("#tr span").textContent=n||"";$("#tr").style.backgroundImage=l?`url(${l.url})`:"none";$("#tr").setAttribute("aria-label",`已拍照片，${n} 張${SY?"還沒上傳":"還沒存到相簿"}`)}
+const pidOf=p=>p.id&&p.id[0]!=="u"?p.id:"";
 async function keep(c,d){
   const g=fresh(),p=P()||{id:"",name:""};burn(c,lines(d));
-  const raw=await (await jpg(c,.92)).arrayBuffer(),ex=exif(d,g,encodeURIComponent(p.id&&p.id[0]!=="u"?p.id:p.name)),out=new Uint8Array(raw.byteLength+ex.length),r=new Uint8Array(raw);
+  const raw=await (await jpg(c,.92)).arrayBuffer(),ex=exif(d,g,pidOf(p),p.name),out=new Uint8Array(raw.byteLength+ex.length),r=new Uint8Array(raw);
   out.set(r.subarray(0,2));out.set(ex,2);out.set(r.subarray(2),2+ex.length);
-  const s={id:d.getTime()+"-"+Math.random().toString(36).slice(2,6),t:d.getTime(),pn:p.name,buf:out.buffer,saved:0,name:`${d.getFullYear()-1911}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${p.name.replace(/[\\/:*?"<>|\s]/g,"").slice(0,24)}.jpg`};
+  const s={id:d.getTime()+"-"+Math.random().toString(36).slice(2,6),t:d.getTime(),pn:p.name,pid:pidOf(p),place:where(),lat:g?g.lat:null,lng:g?g.lng:null,up:0,buf:out.buffer,saved:0,name:`${d.getFullYear()-1911}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${p.name.replace(/[\\/:*?"<>|\s]/g,"").slice(0,24)}.jpg`};
   let warn="";try{await tx("readwrite",o=>o.put(s))}catch(e){warn="手機空間不足，這張請馬上存到相簿，關掉程式就會不見。"}
-  shots.push(wrap({...s}));tray();
-  if(g&&p.id&&p.lat==null){p.lat=g.lat;p.lng=g.lng;ls.set("pj",PJ);say(warn||"已拍。已記住這個工地的位置，下次在附近會自動選這個工程。",warn)}else say(warn||`已拍，共 ${shots.filter(x=>!x.saved).length} 張還沒存到相簿`,warn);
+  shots.push(wrap({...s}));tray();setTimeout(sync,300);
+  if(g&&p.id&&p.lat==null){p.lat=g.lat;p.lng=g.lng;ls.set("pj",PJ);say(warn||"已拍。已記住這個工地的位置，下次在附近會自動選這個工程。",warn)}else say(warn||`已拍，共 ${shots.filter(x=>!done(x)).length} 張${SY?"等待上傳":"還沒存到相簿"}`,warn);
 }
 
 /* 相機 */
@@ -177,11 +179,11 @@ const mark=async ids=>{for(const s of shots)if(ids.includes(s.id)){s.saved=1;con
 const del=async ids=>{for(const s of shots.filter(x=>ids.includes(x.id))){URL.revokeObjectURL(s.url);try{await tx("readwrite",o=>o.delete(s.id))}catch(e){}}shots=shots.filter(x=>!ids.includes(x.id));tray()};
 const MAX=20;
 function album(){
-  const D=$("#dg"),un=shots.filter(s=>!s.saved),ok=shots.filter(s=>s.saved),nx=un.slice(0,MAX);
+  const D=$("#dg"),un=shots.filter(s=>!s.saved),ok=shots.filter(done),nx=un.slice(0,MAX);
   D.innerHTML=`<div class="hd"><h2>已拍照片</h2><button class="b" data-x>回相機</button></div>
-  ${asked.length?`<div class="pj"><b>剛才 ${asked.length} 張有出現在「照片」App 裡嗎？</b><div class="act"><button class="b y" data-yes>有，已存好</button><button class="b" data-no>沒有</button></div></div>`:un.length?`<button class="b y" data-save style="width:100%">儲存${un.length>MAX?`前 ${MAX}`:` ${nx.length}`} 張到相簿</button><p class="n">按下後選「儲存 ${nx.length>1?nx.length+" 張":""}影像」。${un.length>MAX?`一次最多 ${MAX} 張，共 ${un.length} 張要分次存。`:""}</p>`:`<p class="n">${shots.length?"照片都已存到相簿。":"還沒有照片。"}</p>`}<p id="gm" class="n" style="color:#ff8a80"></p>
-  <div class="g">${[...shots].reverse().map(s=>`<button data-o="${esc(s.id)}" aria-label="${esc(s.pn)} ${esc(when(new Date(s.t)))}"><img loading="lazy" src="${s.url}" alt=""><i>${s.saved?"已存":"未存"}</i></button>`).join("")}</div>
-  ${ok.length?`<button class="b r" data-clr>清除已存的 ${ok.length} 張（相簿裡的不受影響）</button>`:""}`;
+  ${asked.length?`<div class="pj"><b>剛才 ${asked.length} 張有出現在「照片」App 裡嗎？</b><div class="act"><button class="b y" data-yes>有，已存好</button><button class="b" data-no>沒有</button></div></div>`:un.length?`<button class="b y" data-save style="width:100%">儲存${un.length>MAX?`前 ${MAX}`:` ${nx.length}`} 張到相簿</button><p class="n">按下後選「儲存 ${nx.length>1?nx.length+" 張":""}影像」。${un.length>MAX?`一次最多 ${MAX} 張，共 ${un.length} 張要分次存。`:""}</p>`:`<p class="n">${shots.length?"照片都已存到相簿。":"還沒有照片。"}</p>`}<p id="gm" class="n" style="color:#ff8a80"></p>${SY?`<p class="n" id="us" style="color:#fff">${upTxt()}</p>`:""}
+  <div class="g">${[...shots].reverse().map(s=>`<button data-o="${esc(s.id)}" aria-label="${esc(s.pn)} ${esc(when(new Date(s.t)))}"><img loading="lazy" src="${s.url}" alt=""><i>${s.up?"已上傳":need(s)?"待上傳":s.saved?"已存":"未存"}</i></button>`).join("")}</div>
+  ${ok.length?`<button class="b r" data-clr>清除${SY?"已上傳":"已存"}的 ${ok.length} 張（${SY?"雲端硬碟和相簿":"相簿"}裡的不受影響）</button>`:""}`;
   if(!D.open)D.showModal();
 }
 $("#tr").onclick=album;
@@ -190,29 +192,47 @@ $("#dg").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const
   else if("save"in s)save(shots.filter(x=>!x.saved).slice(0,MAX));
   else if("yes"in s){await mark(asked);asked=[];tray();album()}
   else if("no"in s){asked=[];album()}
-  else if("clr"in s){if(!s.sure){s.sure=1;b.textContent="確定清除";return}await del(shots.filter(x=>x.saved).map(x=>x.id));album()}
+  else if("clr"in s){if(!s.sure){s.sure=1;b.textContent="確定清除";return}await del(shots.filter(done).map(x=>x.id));album()}
   else if("bk"in s)album();
   else if(s.one)save(shots.filter(x=>x.id===s.one));
   else if(s.del){if(!s.sure){s.sure=1;b.textContent="確定刪除";return}await del([s.del]);album()}
   else if(s.o){const x=shots.find(y=>y.id===s.o);$("#dg").innerHTML=`<div class="hd"><h2>${esc(when(new Date(x.t)))}</h2><button class="b" data-bk>返回</button></div><img id="big" src="${x.url}" alt="${esc(x.pn)}"><p id="gm" class="n" style="color:#ff8a80"></p><div class="act"><button class="b y" data-one="${esc(x.id)}">儲存這張</button><button class="b r" data-del="${esc(x.id)}">刪除</button></div>`}
 };
 
+/* 自動上傳到公司雲端：網址和密碼來自設定連結，不寫在程式裡 */
+let syncing=false,upErr="",wait=0;
+const upTxt=()=>{const n=shots.filter(need).length;return upErr||(n?`還有 ${n} 張等待上傳${navigator.onLine?"，請讓畫面開著。":"，有網路後會自動上傳。"}`:"照片都已上傳到公司雲端硬碟。")};
+const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=()=>no(r.error);r.readAsDataURL(f)});
+const upd=()=>{tray();const u=$("#us");if(u&&$("#dg").open)u.textContent=upTxt()};
+async function sync(){
+  if(!SY||syncing||!navigator.onLine||Date.now()<wait)return;syncing=true;
+  try{for(let s;s=shots.find(need);){
+    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),120000);let j;
+    try{const r=await fetch(SY.u,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},signal:ac.signal,body:JSON.stringify({k:SY.k,id:s.id,name:s.name,pid:s.pid||"",pname:s.pn,t:s.t,lat:s.lat??null,lng:s.lng??null,place:s.place||"",data:await b64(s.file)})});j=await r.json()}finally{clearTimeout(to)}
+    if(!j||!j.ok){const bad=j&&j.error==="key";upErr=bad?"公司密碼不對，請重新貼上公司給的設定連結。":"上傳失敗："+((j&&j.error)||"雲端沒有回應")+"，稍後會再試。";wait=Date.now()+(bad?3600000:60000);break}
+    upErr="";s.up=1;const{file,url,...rec}=s;try{if(shots.includes(s))await tx("readwrite",o=>o.put(rec))}catch(e){}upd()}}
+  catch(e){upErr="上傳中斷，稍後會自動再試。";wait=Date.now()+30000}
+  syncing=false;upd();if(upErr)say(upErr,1);else if(SY&&shots.length&&!shots.some(need)&&/等待上傳/.test($("#st").textContent))say("照片都已上傳到公司雲端硬碟。");
+}
+setInterval(sync,15000);addEventListener("online",()=>{wait=0;sync()});document.addEventListener("visibilitychange",()=>{if(!document.hidden){wait=0;sync()}});
+
 /* 工程清單分享：網址 # 後面的內容不會送到伺服器 */
-const pack=()=>{const b=new TextEncoder().encode(JSON.stringify(PJ.filter(p=>p.name).map(p=>[p.id,p.name,p.place||"",p.lat??null,p.lng??null])));let t="";for(const c of b)t+=String.fromCharCode(c);return location.origin+location.pathname+"#list-"+btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
-function unpack(t){const m=String(t).match(/#list-([\w-]+)/);if(!m)return 0;try{const l=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));let n=0;
+const pack=()=>{const b=new TextEncoder().encode(JSON.stringify({...(SY?{u:SY.u,k:SY.k}:{}),l:PJ.filter(p=>p.name).map(p=>[p.id,p.name,p.place||"",p.lat??null,p.lng??null])}));let t="";for(const c of b)t+=String.fromCharCode(c);return location.origin+location.pathname+"#list-"+btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+function unpack(t){const m=String(t).match(/#list-([\w-]+)/);if(!m)return 0;try{const J=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)))),l=Array.isArray(J)?J:J.l||[];let n=0;if(typeof J.k==="string"&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(J.u)){SY={u:J.u,k:J.k,t:SY&&SY.t||Date.now()};ls.set("sy",SY);wait=0;upErr="";setTimeout(sync,500);tray()}
   for(const[id,name,place,lat,lng]of l){if(typeof id!=="string"||typeof name!=="string"||!name)continue;const o=PJ.find(p=>p.id===id||p.name===name),q={id:id.slice(0,40),name:name.slice(0,80),place:String(place||"").slice(0,80)};if(isFinite(lat)&&isFinite(lng)&&lat!=null&&lng!=null)Object.assign(q,{lat,lng});if(o)Object.assign(o,q);else PJ.push(q);n++}
   PJ=PJ.filter(p=>p.name);if(!PJ.some(p=>p.id===cur))cur=(PJ[0]||{}).id||"";ls.set("pj",PJ);ls.set("cur",cur);return n}catch(e){return 0}}
 
 /* 工程設定 */
 function fill(){$("#pj").innerHTML=PJ.map(p=>`<option value="${esc(p.id)}"${p.id===cur?" selected":""}>${esc(p.name||"未命名工程")}</option>`).join("")||"<option value=''>請先新增工程</option>";pv()}
 $("#pj").onchange=e=>{cur=e.target.value;manual=Date.now();ls.set("cur",cur);pv()};
-function sets(){const D=$("#ds");D.innerHTML=`<div class="hd"><h2>工程設定</h2><button class="b y" data-x>完成</button></div><p class="n">「地點」在抓不到地址時使用。工地位置會在該工程第一次拍照時記住，之後 2 公里內自動選它。</p>${PJ.map((p,i)=>`<div class="pj"><label>工程名稱<input data-i="${i}" data-k="name" value="${esc(p.name)}"></label><label>地點<input data-i="${i}" data-k="place" value="${esc(p.place)}"></label><div class="act"><button class="b" data-loc="${i}">${p.lat!=null?"改用現在位置":"把現在位置設為工地"}</button><button class="b r" data-rm="${i}">移除</button></div><span class="n" style="margin:0">${p.lat!=null?`工地位置 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`:"還沒記住工地位置"}</span></div>`).join("")}<button class="b" data-add style="width:100%">＋ 新增工程</button><div class="pj" style="margin-top:14px"><b>和同事用同一份工程清單</b><button class="b" data-share>分享我的清單</button><label>收到同事的清單連結，貼在這裡<input id="imp" placeholder="貼上連結" autocomplete="off"></label><button class="b" data-imp>加入清單</button><span class="n" id="im" style="margin:0" role="status"></span></div><p class="n">地址查詢使用 © OpenStreetMap 貢獻者的資料，查詢時會送出座標。照片和工程名稱只留在這支手機，不會上傳。</p><p class="n">版本 ${VER}</p>`;if(!D.open)D.showModal()}
+function sets(){const D=$("#ds");D.innerHTML=`<div class="hd"><h2>工程設定</h2><button class="b y" data-x>完成</button></div><p class="n">「地點」在抓不到地址時使用。工地位置會在該工程第一次拍照時記住，之後 2 公里內自動選它。</p>${PJ.map((p,i)=>`<div class="pj"><label>工程名稱<input data-i="${i}" data-k="name" value="${esc(p.name)}"></label><label>地點<input data-i="${i}" data-k="place" value="${esc(p.place)}"></label><div class="act"><button class="b" data-loc="${i}">${p.lat!=null?"改用現在位置":"把現在位置設為工地"}</button><button class="b r" data-rm="${i}">移除</button></div><span class="n" style="margin:0">${p.lat!=null?`工地位置 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`:"還沒記住工地位置"}</span></div>`).join("")}<button class="b" data-add style="width:100%">＋ 新增工程</button><div class="pj" style="margin-top:14px"><b>和同事用同一份工程清單</b><button class="b" data-share>分享我的清單</button><label>收到同事的清單連結，貼在這裡<input id="imp" placeholder="貼上連結" autocomplete="off"></label><button class="b" data-imp>加入清單</button><span class="n" id="im" style="margin:0" role="status"></span></div><p class="n">地址查詢使用 © OpenStreetMap 貢獻者的資料，查詢時會送出座標。${SY?"照片會自動上傳到公司雲端硬碟。":"照片和工程名稱只留在這支手機，不會上傳。"}</p>${SY?`<button class="b r" data-off>停止自動上傳</button>`:""}<p class="n">版本 ${VER}</p>`;if(!D.open)D.showModal()}
 $("#set").onclick=sets;
 $("#ds").oninput=e=>{const s=e.target.dataset;if(s.k){PJ[s.i][s.k]=e.target.value;ls.set("pj",PJ)}};
 $("#ds").onclick=e=>{const b=e.target.closest("button");if(!b)return;const s=b.dataset;
   if("x"in s)$("#ds").close();
   else if("add"in s){PJ.push({id:"u"+Date.now().toString(36),name:"",place:""});ls.set("pj",PJ);sets();const a=$("#ds").querySelectorAll("[data-k=name]");a[a.length-1].focus()}
   else if("share"in s){if(!PJ.some(p=>p.name)){$("#im").textContent="請先新增工程。";return}const url=pack();(navigator.share?navigator.share({title:"工程相機清單",url}):navigator.clipboard.writeText(url).then(()=>{$("#im").textContent="連結已複製。"})).catch(e=>{if(e.name!=="AbortError"){$("#imp").value=url;$("#im").textContent="請複製上面的連結傳給同事。"}})}
+  else if("off"in s){if(!s.sure){s.sure=1;b.textContent="確定停止";return}SY=null;ls.set("sy",null);tray();sets()}
   else if("imp"in s){const n=unpack($("#imp").value);if(n)sets();$("#im").textContent=n?`已加入 ${n} 個工程。`:"這個連結裡沒有工程清單。"}
   else if(s.loc){const g=fresh();if(!g){b.textContent="還沒抓到定位";return}Object.assign(PJ[s.loc],{lat:g.lat,lng:g.lng});ls.set("pj",PJ);sets()}
   else if(s.rm){if(!s.sure){s.sure=1;b.textContent="確定移除";return}PJ.splice(s.rm,1);ls.set("pj",PJ);sets()}};
