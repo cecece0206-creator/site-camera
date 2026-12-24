@@ -85,7 +85,7 @@ const dist=(a,b)=>{const r=Math.PI/180;return Math.hypot((b.lng-a.lng)*r*Math.co
 
 /* 定位 */
 const fresh=()=>pos&&Date.now()-pos.t<120000?pos:null;
-function where(){const g=fresh(),p=P()||{},a=g&&addr&&dist(g,addr)<80?addr.text:p.place||"";return[a,g?`(${g.lat.toFixed(5)}, ${g.lng.toFixed(5)})`:""].filter(Boolean).join(" ")}
+function where(){const g=fresh(),p=P()||{},a=g&&addr&&dist(g,addr)<80?addr.text:p.place||"";return a}
 let asking=0;
 async function lookup(){
   const g=pos;if(!g||Date.now()-asking<5000||addr&&dist(g,addr)<40||!navigator.onLine)return;asking=Date.now();
@@ -99,7 +99,7 @@ function onPos(q){const c=q.coords,first=!pos||posErr;pos={lat:c.latitude,lng:c.
   lookup();pv()}
 let watch=null;
 function geo(){if(!navigator.geolocation){posErr="這支手機不支援定位";return}if(watch!=null)navigator.geolocation.clearWatch(watch);
-  watch=navigator.geolocation.watchPosition(onPos,e=>{posErr=e.code===1?"沒有定位權限，照片只會標工程地點、沒有座標。請到「設定 → 隱私權與安全性 → 定位服務 → Safari 網站」打開。":"暫時抓不到定位，照片只會標工程地點。";pv();status()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
+  watch=navigator.geolocation.watchPosition(onPos,e=>{posErr=e.code===1?"沒有定位權限，照片會改標工程設定裡的地點。請到「設定 → 隱私權與安全性 → 定位服務 → Safari 網站」打開。":"暫時抓不到定位，照片會改標工程設定裡的地點。";pv();status()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
 const status=()=>{if(!(P()||{}).name)say("請先按「工程設定」新增工程。");else if(posErr)say(posErr,1);else{const g=fresh();say(g?`定位完成，誤差約 ${Math.round(g.acc)} 公尺`:"定位中…")}};
 
 /* 標記 */
