@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>工程相機</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="工程相機">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--ac:#ffc53d;--ln:#3a3a3c;--f:-apple-system,"PingFang TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#000;color:#fff;font:16px/1.45 var(--f);overscroll-behavior:none}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:8px 12px;align-items:center}
+select{width:100%;min-height:46px;background:#1c1c1e;border:1px solid var(--ln);border-radius:10px;padding:0 10px;font-weight:600}
+.b{min-height:46px;padding:0 14px;background:#1c1c1e;border:1px solid var(--ln);border-radius:10px}
+.b.y{background:var(--ac);border-color:var(--ac);color:#000;font-weight:700}
+.b.r{color:#ff8a80}.b:disabled{opacity:.45}
+#view{flex:1;min-height:0;position:relative;overflow:hidden;display:grid;place-items:center}
+#box{position:absolute;inset:0;line-height:0}
+video{display:block;width:100%;height:100%;object-fit:contain}
+#pv{position:absolute;pointer-events:none;background:rgba(0,0,0,.58);line-height:1.42;white-space:nowrap}
+#pv b{font-weight:700}#pv div{overflow:hidden;text-overflow:ellipsis}
+#fl{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}#fl.on{opacity:.85;transition:none}
+#start{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:#000}
+#start p{margin:0;max-width:20em}
+#start[hidden]{display:none}
+#st{min-height:1.6em;margin:0;padding:4px 14px;font-size:14px;text-align:center;color:#d1d1d6}#st.e{color:#ff8a80}
+.bot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:8px 18px 12px}
+#sh{width:76px;height:76px;border-radius:50%;background:#fff;border:5px solid #000;box-shadow:0 0 0 4px #fff}
+#sh:active{background:var(--ac)}#sh:disabled{opacity:.35}
+#tr{justify-self:start;width:62px;height:62px;border-radius:10px;border:1px solid var(--ln);background:#1c1c1e center/cover;position:relative;padding:0}
+#tr span{position:absolute;top:-8px;right:-8px;min-width:26px;padding:2px 7px;border-radius:99px;background:var(--ac);color:#000;font-size:14px;font-weight:700}
+#tr span:empty{display:none}
+#nat{justify-self:end;font-size:14px;display:grid;place-items:center;text-align:center;line-height:1.25;padding:6px 10px;min-height:52px}
+#nat input{position:absolute;opacity:0;width:1px;height:1px}
+dialog{width:100%;max-width:640px;height:100%;max-height:none;margin:0 auto;border:0;background:#000;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom));overflow:auto}
+dialog h2{margin:0;font-size:22px}.hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.n{font-size:14px;color:#aeaeb2;margin:6px 0 12px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px;margin:12px 0}
+.g button{position:relative;border:0;padding:0;background:#1c1c1e;aspect-ratio:1;border-radius:6px;overflow:hidden}
+.g img{width:100%;height:100%;object-fit:cover;display:block}
+.g i{position:absolute;left:4px;bottom:4px;font-style:normal;font-size:13px;background:rgba(0,0,0,.7);padding:0 6px;border-radius:4px}
+.act{display:flex;flex-wrap:wrap;gap:8px}
+.pj{border:1px solid var(--ln);border-radius:12px;padding:12px;margin:0 0 10px;display:grid;gap:8px}
+.pj input{width:100%;min-height:46px;background:#1c1c1e;border:1px solid var(--ln);border-radius:8px;padding:0 10px}
+.pj label{font-size:14px;color:#aeaeb2;display:grid;gap:3px}
+#big{max-width:100%;display:block;margin:0 auto 12px}
+@media(orientation:landscape) and (max-height:500px){#app{display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 128px}.top{grid-column:1/-1;padding:4px 12px}#st{grid-row:3;grid-column:1/-1}.bot{grid-column:2;grid-row:2;grid-template:1fr auto 1fr/1fr;justify-items:center;padding:4px}#tr,#nat{justify-self:center}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="top"><select id="pj" aria-label="工程"></select><button class="b" id="set">工程設定</button></div>
+<div id="view"><div id="box"><video id="v" playsinline muted autoplay></video><div id="pv" hidden></div></div><div id="fl"></div>
+<div id="start"><p>第一次使用會詢問相機和位置，兩個都請選「允許」。</p><button class="b y" id="go">開啟相機</button></div></div>
+<p id="st" role="status"></p>
+<div class="bot"><button id="tr" aria-label="已拍照片"><span></span></button><button id="sh" aria-label="拍照" disabled></button><label class="b" id="nat">用手機<br>相機拍<input type="file" id="cap" accept="image/*" capture="environment"></label></div>
+</div>
+<dialog id="dg" aria-label="照片"></dialog>
+<dialog id="ds" aria-label="工程設定"></dialog>
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const SEED=[];
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let PJ=ls.get("pj",SEED),cur=ls.get("cur",""),manual=0,pos=null,addr=null,shots=[],stream=null,busy=false,posErr="";
+if(!PJ.some(p=>p.id===cur))cur=(PJ[0]||{}).id||"";
+const P=()=>PJ.find(p=>p.id===cur);
+const say=(t,e)=>{$("#st").textContent=t;$("#st").className=e?"e":""};
+const z=n=>String(n).padStart(2,"0");
+const when=d=>`${d.getFullYear()-1911}年${d.getMonth()+1}月${d.getDate()}日 ${z(d.getHours())}:${z(d.getMinutes())}`;
+const dist=(a,b)=>{const r=Math.PI/180;return Math.hypot((b.lng-a.lng)*r*Math.cos((a.lat+b.lat)/2*r),(b.lat-a.lat)*r)*6371000};
+
+/* 定位 */
+const fresh=()=>pos&&Date.now()-pos.t<120000?pos:null;
+function where(){const g=fresh(),p=P()||{},a=g&&addr&&dist(g,addr)<80?addr.text:p.place||"";return[a,g?`(${g.lat.toFixed(5)}, ${g.lng.toFixed(5)})`:""].filter(Boolean).join(" ")}
+let asking=0;
+async function lookup(){
+  const g=pos;if(!g||Date.now()-asking<5000||addr&&dist(g,addr)<40||!navigator.onLine)return;asking=Date.now();
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=zh-TW&lat=${g.lat.toFixed(5)}&lon=${g.lng.toFixed(5)}`);if(!r.ok)return;
+    const a=(await r.json()).address||{},u=[];
+    for(const v of[a.city||a.county||a.state,a.city_district||a.suburb||a.town||a.township||a.district,a.road||a.neighbourhood||a.village||a.quarter])if(v&&!u.includes(v))u.push(v);
+    if(u.length)addr={lat:g.lat,lng:g.lng,text:u.join("")+(a.road&&a.house_number?a.house_number.replace(/號?$/,"號"):"")};pv()}catch(e){}
+}
+function onPos(q){const c=q.coords,first=!pos||posErr;pos={lat:c.latitude,lng:c.longitude,acc:c.accuracy,alt:c.altitude,t:Date.now()};posErr="";if(first)status();
+  if(Date.now()-manual>3600000){let b=null,d=2000;for(const p of PJ)if(p.lat!=null){const k=dist(pos,p);if(k<d){d=k;b=p}}if(b&&b.id!==cur){cur=b.id;ls.set("cur",cur);fill();say("依定位切換到："+b.name)}}
+  lookup();pv()}
+let watch=null;
+function geo(){if(!navigator.geolocation){posErr="這支手機不支援定位";return}if(watch!=null)navigator.geolocation.clearWatch(watch);
+  watch=navigator.geolocation.watchPosition(onPos,e=>{posErr=e.code===1?"沒有定位權限，照片只會標工程地點、沒有座標。請到「設定 → 隱私權與安全性 → 定位服務 → Safari 網站」打開。":"暫時抓不到定位，照片只會標工程地點。";pv();status()},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}
+const status=()=>{if(!(P()||{}).name)say("請先按「工程設定」新增工程。");else if(posErr)say(posErr,1);else{const g=fresh();say(g?`定位完成，誤差約 ${Math.round(g.acc)} 公尺`:"定位中…")}};
+
+/* 標記 */
+const lines=d=>[(P()||{}).name||"未選工程",when(d),where()].filter(Boolean);
+function layout(x,W,H,L){
+  const fs=Math.max(9,Math.max(W,H)*.023),font=i=>`${i?500:700} ${fs}px ${getComputedStyle(document.body).fontFamily}`,mw=W*.8,o=[];
+  L.forEach((t,i)=>{x.font=font(i);let s="";for(const c of t){if(x.measureText(s+c).width>mw){o.push([s,i]);s=c}else s+=c}o.push([s,i])});
+  let w=0;for(const[s,i]of o){x.font=font(i);w=Math.max(w,x.measureText(s).width)}
+  const pad=fs*.7,lh=fs*1.42;return{o,font,fs,pad,lh,w:w+pad*2,h:o.length*lh+pad*1.2,m:fs*.6};
+}
+function burn(c,L){const x=c.getContext("2d"),k=layout(x,c.width,c.height,L),bx=c.width-k.w-k.m,by=c.height-k.h-k.m;
+  x.fillStyle="rgba(0,0,0,.58)";x.fillRect(bx,by,k.w,k.h);x.fillStyle="#fff";x.textBaseline="middle";k.o.forEach(([s,i],n)=>{x.font=k.font(i);x.fillText(s,bx+k.pad,by+k.pad*.6+k.lh*(n+.5))})}
+const mc=document.createElement("canvas").getContext("2d");
+function pv(){const v=$("#v"),e=$("#pv"),q=Math.min(v.clientWidth/v.videoWidth,v.clientHeight/v.videoHeight),W=v.videoWidth*q,H=v.videoHeight*q;if(!v.videoWidth||!v.clientWidth){e.hidden=true;return}
+  const k=layout(mc,W,H,lines(new Date()));e.hidden=false;e.style.cssText=`right:${(v.clientWidth-W)/2+k.m}px;bottom:${(v.clientHeight-H)/2+k.m}px;padding:${k.pad*.6}px ${k.pad}px;font-size:${k.fs}px`;
+  e.innerHTML=k.o.map(([s,i])=>`<div>${i?esc(s):`<b>${esc(s)}</b>`}</div>`).join("")}
+
+/* EXIF：時間、座標、工程代號，讓看板能自動歸檔 */
+function exif(d,g,pid){
+  const te=new TextEncoder(),asc=s=>[...te.encode(s),0],u16=n=>[n>>8&255,n&255],u32=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255],rat=(...r)=>r.flatMap(([a,b])=>[...u32(a),...u32(b)]);
+  const dt=`${d.getFullYear()}:${z(d.getMonth()+1)}:${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
+  const ifd=(es,at)=>{es.sort((a,b)=>a[0]-b[0]);let data=[],off=at+2+es.length*12+4,o=u16(es.length);for(const[t,y,n,b]of es){o.push(...u16(t),...u16(y),...u32(n));if(b.length<=4)o.push(...b,...Array(4-b.length).fill(0));else{o.push(...u32(off+data.length));data.push(...b);if(data.length&1)data.push(0)}}return[...o,0,0,0,0,...data]};
+  const A=(t,s)=>{const b=asc(s);return[t,2,b.length,b]};
+  const main=(e,p)=>[A(270,pid),A(305,"SITECAM-STAMPED"),A(306,dt),[274,3,1,u16(1)],[34665,4,1,u32(e)],...(g?[[34853,4,1,u32(p)]]:[])];
+  const n0=ifd(main(0,0),8).length,ea=8+n0,off=-d.getTimezoneOffset(),tz=(off<0?"-":"+")+z(Math.abs(off)/60|0)+":"+z(Math.abs(off)%60),ex=ifd([A(36867,dt),A(36868,dt),A(36881,tz)],ea),ga=ea+ex.length;let gp=[];
+  if(g){const q=v=>{v=Math.abs(v);const D=v|0,M=(v-D)*60|0;return rat([D,1],[M,1],[Math.round(((v-D)*60-M)*600000),10000])};gp=ifd([[0,1,4,[2,3,0,0]],A(1,g.lat<0?"S":"N"),[2,5,3,q(g.lat)],A(3,g.lng<0?"W":"E"),[4,5,3,q(g.lng)]],ga)}
+  const t=[0x4d,0x4d,0,42,0,0,0,8,...ifd(main(ea,ga),8),...ex,...gp],h=[69,120,105,102,0,0,...t];
+  return new Uint8Array([0xff,0xe1,...u16(h.length+2),...h]);
+}
+const jpg=(c,q)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error("照片轉換失敗")),"image/jpeg",q));
+
+/* 照片暫存 */
+const idb=new Promise((ok,no)=>{const r=indexedDB.open("sitecam",1);r.onupgradeneeded=()=>r.result.createObjectStore("s",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});idb.catch(()=>{});
+const tx=async(m,f)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction("s",m),r=f(t.objectStore("s"));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error||Error("空間不足"))})};
+const wrap=s=>{const b=new Blob([s.buf],{type:"image/jpeg"});return Object.assign(s,{file:new File([b],s.name,{type:"image/jpeg",lastModified:s.t}),url:URL.createObjectURL(b)})};
+function tray(){const n=shots.filter(s=>!s.saved).length,l=shots[shots.length-1];$("#tr span").textContent=n||"";$("#tr").style.backgroundImage=l?`url(${l.url})`:"none";$("#tr").setAttribute("aria-label",`已拍照片，${n} 張還沒存到相簿`)}
+async function keep(c,d){
+  const g=fresh(),p=P()||{id:"",name:""};burn(c,lines(d));
+  const raw=await (await jpg(c,.92)).arrayBuffer(),ex=exif(d,g,encodeURIComponent(p.id&&p.id[0]!=="u"?p.id:p.name)),out=new Uint8Array(raw.byteLength+ex.length),r=new Uint8Array(raw);
+  out.set(r.subarray(0,2));out.set(ex,2);out.set(r.subarray(2),2+ex.length);
+  const s={id:d.getTime()+"-"+Math.random().toString(36).slice(2,6),t:d.getTime(),pn:p.name,buf:out.buffer,saved:0,name:`${d.getFullYear()-1911}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${p.name.replace(/[\\/:*?"<>|\s]/g,"").slice(0,24)}.jpg`};
+  let warn="";try{await tx("readwrite",o=>o.put(s))}catch(e){warn="手機空間不足，這張請馬上存到相簿，關掉程式就會不見。"}
+  shots.push(wrap({...s}));tray();
+  if(g&&p.id&&p.lat==null){p.lat=g.lat;p.lng=g.lng;ls.set("pj",PJ);say(warn||"已拍。已記住這個工地的位置，下次在附近會自動選這個工程。",warn)}else say(warn||`已拍，共 ${shots.filter(x=>!x.saved).length} 張還沒存到相簿`,warn);
+}
+
+/* 相機 */
+async function cam(){
+  if(!navigator.mediaDevices?.getUserMedia){say("這個瀏覽器不能開相機，請用 Safari 開啟，或按右下角「用手機相機拍」。",1);return}
+  try{stream?.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:4032},height:{ideal:3024}}});
+    $("#v").srcObject=stream;await $("#v").play();$("#start").hidden=true;$("#sh").disabled=false;pv();
+    stream.getVideoTracks()[0].onended=()=>{$("#sh").disabled=true;$("#start").hidden=false}}
+  catch(e){$("#start").hidden=false;$("#sh").disabled=true;say(e.name==="NotAllowedError"?"沒有相機權限。請到 iPhone「設定 → App → Safari → 相機」改成允許，再重開這個程式；也可以按右下角「用手機相機拍」。":"相機打不開（"+(e.message||e.name)+"）。可以按右下角「用手機相機拍」。",1)}
+}
+$("#go").onclick=()=>{geo();cam();navigator.storage?.persist?.().catch(()=>{});ls.set("ok",1)};
+$("#sh").onclick=async()=>{const v=$("#v");if(busy||!v.videoWidth)return;if(!(P()||{}).name){sets();return}busy=true;$("#sh").disabled=true;
+  try{const c=document.createElement("canvas"),d=new Date();c.width=v.videoWidth;c.height=v.videoHeight;c.getContext("2d").drawImage(v,0,0);$("#fl").classList.add("on");setTimeout(()=>$("#fl").classList.remove("on"),60);await keep(c,d)}
+  catch(e){say("拍照失敗："+(e.message||e),1)}busy=false;$("#sh").disabled=!stream};
+$("#cap").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(!(P()||{}).name){sets();return}const d=new Date(),u=URL.createObjectURL(f);say("加上標記中…");
+  try{const i=new Image();i.src=u;await i.decode();const k=Math.min(1,4032/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement("canvas");c.width=i.naturalWidth*k;c.height=i.naturalHeight*k;c.getContext("2d").drawImage(i,0,0,c.width,c.height);await keep(c,d)}
+  catch(x){say("這張照片讀不到，請再拍一次。",1)}URL.revokeObjectURL(u)};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ls.get("ok",0)){pos=null;geo();const t=stream?.getVideoTracks()[0];if(!t||t.readyState!=="live"||t.muted)cam();else $("#v").play().catch(()=>{})}});
+addEventListener("resize",pv);$("#v").addEventListener("resize",pv);$("#v").addEventListener("loadedmetadata",pv);
+
+/* 存到相簿 */
+async function save(l){
+  if(!l.length)return;const files=l.map(s=>s.file);
+  try{if(navigator.canShare?.({files})){await navigator.share({files})}
+    else{for(const s of l){const a=document.createElement("a");a.href=s.url;a.download=s.name;a.click();await new Promise(r=>setTimeout(r,300))}}
+    asked=l.map(s=>s.id);album()}
+  catch(e){if(e.name!=="AbortError"){$("#gm").textContent="儲存失敗："+(e.message||e.name)+"。請少選幾張再試。"}}
+}
+let asked=[];
+const mark=async ids=>{for(const s of shots)if(ids.includes(s.id)){s.saved=1;const{file,url,...r}=s;try{await tx("readwrite",o=>o.put(r))}catch(e){}}};
+const del=async ids=>{for(const s of shots.filter(x=>ids.includes(x.id))){URL.revokeObjectURL(s.url);try{await tx("readwrite",o=>o.delete(s.id))}catch(e){}}shots=shots.filter(x=>!ids.includes(x.id));tray()};
+const MAX=20;
+function album(){
+  const D=$("#dg"),un=shots.filter(s=>!s.saved),ok=shots.filter(s=>s.saved),nx=un.slice(0,MAX);
+  D.innerHTML=`<div class="hd"><h2>已拍照片</h2><button class="b" data-x>回相機</button></div>
+  ${asked.length?`<div class="pj"><b>剛才 ${asked.length} 張有出現在「照片」App 裡嗎？</b><div class="act"><button class="b y" data-yes>有，已存好</button><button class="b" data-no>沒有</button></div></div>`:un.length?`<button class="b y" data-save style="width:100%">儲存${un.length>MAX?`前 ${MAX}`:` ${nx.length}`} 張到相簿</button><p class="n">按下後選「儲存 ${nx.length>1?nx.length+" 張":""}影像」。${un.length>MAX?`一次最多 ${MAX} 張，共 ${un.length} 張要分次存。`:""}</p>`:`<p class="n">${shots.length?"照片都已存到相簿。":"還沒有照片。"}</p>`}<p id="gm" class="n" style="color:#ff8a80"></p>
+  <div class="g">${[...shots].reverse().map(s=>`<button data-o="${esc(s.id)}" aria-label="${esc(s.pn)} ${esc(when(new Date(s.t)))}"><img loading="lazy" src="${s.url}" alt=""><i>${s.saved?"已存":"未存"}</i></button>`).join("")}</div>
+  ${ok.length?`<button class="b r" data-clr>清除已存的 ${ok.length} 張（相簿裡的不受影響）</button>`:""}`;
+  if(!D.open)D.showModal();
+}
+$("#tr").onclick=album;
+$("#dg").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const s=b.dataset;
+  if("x"in s)$("#dg").close();
+  else if("save"in s)save(shots.filter(x=>!x.saved).slice(0,MAX));
+  else if("yes"in s){await mark(asked);asked=[];tray();album()}
+  else if("no"in s){asked=[];album()}
+  else if("clr"in s){if(!s.sure){s.sure=1;b.textContent="確定清除";return}await del(shots.filter(x=>x.saved).map(x=>x.id));album()}
+  else if("bk"in s)album();
+  else if(s.one)save(shots.filter(x=>x.id===s.one));
+  else if(s.del){if(!s.sure){s.sure=1;b.textContent="確定刪除";return}await del([s.del]);album()}
+  else if(s.o){const x=shots.find(y=>y.id===s.o);$("#dg").innerHTML=`<div class="hd"><h2>${esc(when(new Date(x.t)))}</h2><button class="b" data-bk>返回</button></div><img id="big" src="${x.url}" alt="${esc(x.pn)}"><p id="gm" class="n" style="color:#ff8a80"></p><div class="act"><button class="b y" data-one="${esc(x.id)}">儲存這張</button><button class="b r" data-del="${esc(x.id)}">刪除</button></div>`}
+};
+
+/* 工程清單分享：網址 # 後面的內容不會送到伺服器 */
+const pack=()=>{const b=new TextEncoder().encode(JSON.stringify(PJ.filter(p=>p.name).map(p=>[p.id,p.name,p.place||"",p.lat??null,p.lng??null])));let t="";for(const c of b)t+=String.fromCharCode(c);return location.origin+location.pathname+"#list-"+btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+function unpack(t){const m=String(t).match(/#list-([\w-]+)/);if(!m)return 0;try{const l=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));let n=0;
+  for(const[id,name,place,lat,lng]of l){if(typeof id!=="string"||typeof name!=="string"||!name)continue;const o=PJ.find(p=>p.id===id||p.name===name),q={id:id.slice(0,40),name:name.slice(0,80),place:String(place||"").slice(0,80)};if(isFinite(lat)&&isFinite(lng)&&lat!=null&&lng!=null)Object.assign(q,{lat,lng});if(o)Object.assign(o,q);else PJ.push(q);n++}
+  PJ=PJ.filter(p=>p.name);if(!PJ.some(p=>p.id===cur))cur=(PJ[0]||{}).id||"";ls.set("pj",PJ);ls.set("cur",cur);return n}catch(e){return 0}}
+
+/* 工程設定 */
+function fill(){$("#pj").innerHTML=PJ.map(p=>`<option value="${esc(p.id)}"${p.id===cur?" selected":""}>${esc(p.name||"未命名工程")}</option>`).join("")||"<option value=''>請先新增工程</option>";pv()}
+$("#pj").onchange=e=>{cur=e.target.value;manual=Date.now();ls.set("cur",cur);pv()};
+function sets(){const D=$("#ds");D.innerHTML=`<div class="hd"><h2>工程設定</h2><button class="b y" data-x>完成</button></div><p class="n">「地點」在抓不到地址時使用。工地位置會在該工程第一次拍照時記住，之後 2 公里內自動選它。</p>${PJ.map((p,i)=>`<div class="pj"><label>工程名稱<input data-i="${i}" data-k="name" value="${esc(p.name)}"></label><label>地點<input data-i="${i}" data-k="place" value="${esc(p.place)}"></label><div class="act"><button class="b" data-loc="${i}">${p.lat!=null?"改用現在位置":"把現在位置設為工地"}</button><button class="b r" data-rm="${i}">移除</button></div><span class="n" style="margin:0">${p.lat!=null?`工地位置 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`:"還沒記住工地位置"}</span></div>`).join("")}<button class="b" data-add style="width:100%">＋ 新增工程</button><div class="pj" style="margin-top:14px"><b>和同事用同一份工程清單</b><button class="b" data-share>分享我的清單</button><label>收到同事的清單連結，貼在這裡<input id="imp" placeholder="貼上連結" autocomplete="off"></label><button class="b" data-imp>加入清單</button><span class="n" id="im" style="margin:0" role="status"></span></div><p class="n">地址查詢使用 © OpenStreetMap 貢獻者的資料，查詢時會送出座標。照片和工程名稱只留在這支手機，不會上傳。</p>`;if(!D.open)D.showModal()}
+$("#set").onclick=sets;
+$("#ds").oninput=e=>{const s=e.target.dataset;if(s.k){PJ[s.i][s.k]=e.target.value;ls.set("pj",PJ)}};
+$("#ds").onclick=e=>{const b=e.target.closest("button");if(!b)return;const s=b.dataset;
+  if("x"in s)$("#ds").close();
+  else if("add"in s){PJ.push({id:"u"+Date.now().toString(36),name:"",place:""});ls.set("pj",PJ);sets();const a=$("#ds").querySelectorAll("[data-k=name]");a[a.length-1].focus()}
+  else if("share"in s){if(!PJ.some(p=>p.name)){$("#im").textContent="請先新增工程。";return}const url=pack();(navigator.share?navigator.share({title:"工程相機清單",url}):navigator.clipboard.writeText(url).then(()=>{$("#im").textContent="連結已複製。"})).catch(e=>{if(e.name!=="AbortError"){$("#imp").value=url;$("#im").textContent="請複製上面的連結傳給同事。"}})}
+  else if("imp"in s){const n=unpack($("#imp").value);if(n)sets();$("#im").textContent=n?`已加入 ${n} 個工程。`:"這個連結裡沒有工程清單。"}
+  else if(s.loc){const g=fresh();if(!g){b.textContent="還沒抓到定位";return}Object.assign(PJ[s.loc],{lat:g.lat,lng:g.lng});ls.set("pj",PJ);sets()}
+  else if(s.rm){if(!s.sure){s.sure=1;b.textContent="確定移除";return}PJ.splice(s.rm,1);ls.set("pj",PJ);sets()}};
+$("#ds").addEventListener("close",()=>{if(!PJ.some(p=>p.id===cur))cur=(PJ[0]||{}).id||"";ls.set("cur",cur);fill();status()});
+
+const got=unpack(location.hash);if(location.hash)history.replaceState(null,"",location.pathname);
+fill();if(got)say(`已加入 ${got} 個工程。`);else if(!PJ.length)say("請先按「工程設定」新增工程。");
+addEventListener("hashchange",()=>{const n=unpack(location.hash);if(n){fill();say(`已加入 ${n} 個工程。`);history.replaceState(null,"",location.pathname)}});
+setInterval(pv,1000);
+tx("readonly",o=>o.getAll()).then(l=>{shots=[...l.sort((a,b)=>a.t-b.t).map(wrap),...shots];tray()}).catch(()=>say("這個瀏覽模式無法暫存照片，請不要用私密瀏覽。",1));
+if(ls.get("ok",0)){geo();cam()}
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
