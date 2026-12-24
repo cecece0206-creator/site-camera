@@ -73,7 +73,7 @@ dialog h2{margin:0;font-size:22px}.hd{display:flex;justify-content:space-between
 <script>
 {
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const VER="1224-4",SEED=[];
+const VER="1224-5",SEED=[];
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let PJ=ls.get("pj",SEED),cur=ls.get("cur",""),manual=0,pos=null,addr=null,shots=[],stream=null,busy=false,posErr="",SY=ls.get("sy",null);
 if(!PJ.some(p=>p.id===cur))cur=(PJ[0]||{}).id||"";
@@ -181,9 +181,9 @@ const MAX=20;
 function album(){
   const D=$("#dg"),un=shots.filter(s=>!s.saved),ok=shots.filter(done),nx=un.slice(0,MAX);
   D.innerHTML=`<div class="hd"><h2>已拍照片</h2><button class="b" data-x>回相機</button></div>
-  ${asked.length?`<div class="pj"><b>剛才 ${asked.length} 張有出現在「照片」App 裡嗎？</b><div class="act"><button class="b y" data-yes>有，已存好</button><button class="b" data-no>沒有</button></div></div>`:un.length?`<button class="b y" data-save style="width:100%">儲存${un.length>MAX?`前 ${MAX}`:` ${nx.length}`} 張到相簿</button><p class="n">按下後選「儲存 ${nx.length>1?nx.length+" 張":""}影像」。${un.length>MAX?`一次最多 ${MAX} 張，共 ${un.length} 張要分次存。`:""}</p>`:`<p class="n">${shots.length?"照片都已存到相簿。":"還沒有照片。"}</p>`}<p id="gm" class="n" style="color:#ff8a80"></p>${SY?`<p class="n" id="us" style="color:#fff">${upTxt()}</p>`:""}
+  ${asked.length?`<div class="pj"><b>剛才 ${asked.length} 張有出現在「照片」App 裡嗎？</b><div class="act"><button class="b y" data-yes>有，已存好</button><button class="b" data-no>沒有</button></div></div>`:un.length?`<button class="b y" data-save style="width:100%">儲存${un.length>MAX?`前 ${MAX}`:` ${nx.length}`} 張到相簿</button><p class="n">按下後選「儲存${nx.length>1?" "+nx.length+" 張":""}影像」。${un.length>MAX?`一次最多 ${MAX} 張，共 ${un.length} 張要分次存。`:""}</p>`:`<p class="n">${shots.length?"照片都已存到相簿。":"還沒有照片。"}</p>`}<p id="gm" class="n" style="color:#ff8a80"></p>${SY?`<p class="n" id="us" style="color:#fff">${upTxt()}</p>`:""}
   <div class="g">${[...shots].reverse().map(s=>`<button data-o="${esc(s.id)}" aria-label="${esc(s.pn)} ${esc(when(new Date(s.t)))}"><img loading="lazy" src="${s.url}" alt=""><i>${s.up?"已上傳":need(s)?"待上傳":s.saved?"已存":"未存"}</i></button>`).join("")}</div>
-  ${ok.length?`<button class="b r" data-clr>清除${SY?"已上傳":"已存"}的 ${ok.length} 張（${SY?"雲端硬碟和相簿":"相簿"}裡的不受影響）</button>`:""}`;
+  ${ok.length?`<button class="b r" data-clr>清除已上傳或已存的 ${ok.length} 張（雲端硬碟和相簿裡的不受影響）</button>`:""}`;
   if(!D.open)D.showModal();
 }
 $("#tr").onclick=album;
@@ -203,7 +203,7 @@ $("#dg").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const
 let syncing=false,upErr="",wait=0;
 const upTxt=()=>{const n=shots.filter(need).length;return upErr||(n?`還有 ${n} 張等待上傳${navigator.onLine?"，請讓畫面開著。":"，有網路後會自動上傳。"}`:"照片都已上傳到公司雲端硬碟。")};
 const b64=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=()=>no(r.error);r.readAsDataURL(f)});
-const upd=()=>{tray();const u=$("#us");if(u&&$("#dg").open)u.textContent=upTxt()};
+const upd=()=>{tray();const u=$("#us");if(u&&$("#dg").open)album()};
 async function sync(){
   if(!SY||syncing||!navigator.onLine||Date.now()<wait)return;syncing=true;
   try{for(let s;s=shots.find(need);){
