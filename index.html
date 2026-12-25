@@ -73,7 +73,7 @@ dialog h2{margin:0;font-size:22px}.hd{display:flex;justify-content:space-between
 <script>
 {
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const VER="1224-5",SEED=[];
+const VER="1225-1",SEED=[];
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let PJ=ls.get("pj",SEED),cur=ls.get("cur",""),manual=0,pos=null,addr=null,shots=[],stream=null,busy=false,posErr="",SY=ls.get("sy",null);
 if(!PJ.some(p=>p.id===cur))cur=(PJ[0]||{}).id||"";
@@ -216,16 +216,31 @@ async function sync(){
 }
 setInterval(sync,15000);addEventListener("online",()=>{wait=0;sync()});document.addEventListener("visibilitychange",()=>{if(!document.hidden){wait=0;sync()}});
 
+/* 公司工程清單：看板更新後自動換上；自己新增的工程（代號 u 開頭）保留 */
+let listAt=0;
+async function pull(){
+  if(!SY||!navigator.onLine||busy||$("#ds").open||Date.now()-listAt<60000)return;listAt=Date.now();
+  try{const j=await (await fetch(SY.u+"?a=list")).json();if(!j.ok||!Array.isArray(j.l)||$("#ds").open)return;
+    const old=JSON.stringify(PJ),co=j.l.filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&typeof x[1]==="string"&&x[1]),was=new Set(PJ.map(p=>p.name)),prev=cur;
+    const list=co.map(([id,name,place])=>{const o=PJ.find(p=>p.id===id)||PJ.find(p=>p.name===name)||{};if(o.id===cur&&o.id)cur=id;return{...o,id,name,place:String(place||"")}});
+    const ids=new Set(co.map(x=>x[0])),nm=new Set(co.map(x=>x[1]));
+    PJ=[...list,...PJ.filter(p=>p.id[0]==="u"&&!ids.has(p.id)&&!nm.has(p.name))];
+    if(JSON.stringify(PJ)===old)return;
+    let gone="";if(!PJ.some(p=>p.id===cur)){gone="原本的工程已完工，";cur=(PJ[0]||{}).id||""}
+    ls.set("pj",PJ);ls.set("cur",cur);fill();const add=PJ.filter(p=>!was.has(p.name)).length;
+    if(add||gone)say(`工程清單已更新${add?`，新增 ${add} 個工程`:""}。${gone?gone+"請重新確認上方的工程。":""}`)}catch(e){}}
+setTimeout(pull,1500);setInterval(pull,300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
+
 /* 工程清單分享：網址 # 後面的內容不會送到伺服器 */
 const pack=()=>{const b=new TextEncoder().encode(JSON.stringify({...(SY?{u:SY.u,k:SY.k}:{}),l:PJ.filter(p=>p.name).map(p=>[p.id,p.name,p.place||"",p.lat??null,p.lng??null])}));let t="";for(const c of b)t+=String.fromCharCode(c);return location.origin+location.pathname+"#list-"+btoa(t).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
-function unpack(t){const m=String(t).match(/#list-([\w-]+)/);if(!m)return 0;try{const J=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)))),l=Array.isArray(J)?J:J.l||[];let n=0;if(typeof J.k==="string"&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(J.u)){SY={u:J.u,k:J.k,t:SY&&SY.t||Date.now()};ls.set("sy",SY);wait=0;upErr="";setTimeout(sync,500);tray()}
+function unpack(t){const m=String(t).match(/#list-([\w-]+)/);if(!m)return 0;try{const J=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)))),l=Array.isArray(J)?J:J.l||[];let n=0;if(typeof J.k==="string"&&/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(J.u)){SY={u:J.u,k:J.k,t:SY&&SY.t||Date.now()};ls.set("sy",SY);wait=0;upErr="";listAt=0;setTimeout(sync,500);setTimeout(pull,300);tray()}
   for(const[id,name,place,lat,lng]of l){if(typeof id!=="string"||typeof name!=="string"||!name)continue;const o=PJ.find(p=>p.id===id||p.name===name),q={id:id.slice(0,40),name:name.slice(0,80),place:String(place||"").slice(0,80)};if(isFinite(lat)&&isFinite(lng)&&lat!=null&&lng!=null)Object.assign(q,{lat,lng});if(o)Object.assign(o,q);else PJ.push(q);n++}
   PJ=PJ.filter(p=>p.name);if(!PJ.some(p=>p.id===cur))cur=(PJ[0]||{}).id||"";ls.set("pj",PJ);ls.set("cur",cur);return n}catch(e){return 0}}
 
 /* 工程設定 */
 function fill(){$("#pj").innerHTML=PJ.map(p=>`<option value="${esc(p.id)}"${p.id===cur?" selected":""}>${esc(p.name||"未命名工程")}</option>`).join("")||"<option value=''>請先新增工程</option>";pv()}
 $("#pj").onchange=e=>{cur=e.target.value;manual=Date.now();ls.set("cur",cur);pv()};
-function sets(){const D=$("#ds");D.innerHTML=`<div class="hd"><h2>工程設定</h2><button class="b y" data-x>完成</button></div><p class="n">「地點」在抓不到地址時使用。工地位置會在該工程第一次拍照時記住，之後 2 公里內自動選它。</p>${PJ.map((p,i)=>`<div class="pj"><label>工程名稱<input data-i="${i}" data-k="name" value="${esc(p.name)}"></label><label>地點<input data-i="${i}" data-k="place" value="${esc(p.place)}"></label><div class="act"><button class="b" data-loc="${i}">${p.lat!=null?"改用現在位置":"把現在位置設為工地"}</button><button class="b r" data-rm="${i}">移除</button></div><span class="n" style="margin:0">${p.lat!=null?`工地位置 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`:"還沒記住工地位置"}</span></div>`).join("")}<button class="b" data-add style="width:100%">＋ 新增工程</button><div class="pj" style="margin-top:14px"><b>和同事用同一份工程清單</b><button class="b" data-share>分享我的清單</button><label>收到同事的清單連結，貼在這裡<input id="imp" placeholder="貼上連結" autocomplete="off"></label><button class="b" data-imp>加入清單</button><span class="n" id="im" style="margin:0" role="status"></span></div><p class="n">地址查詢使用 © OpenStreetMap 貢獻者的資料，查詢時會送出座標。${SY?"照片會自動上傳到公司雲端硬碟。":"照片和工程名稱只留在這支手機，不會上傳。"}</p>${SY?`<button class="b r" data-off>停止自動上傳</button>`:""}<p class="n">版本 ${VER}</p>`;if(!D.open)D.showModal()}
+function sets(){const D=$("#ds");D.innerHTML=`<div class="hd"><h2>工程設定</h2><button class="b y" data-x>完成</button></div><p class="n">「地點」在抓不到地址時使用。工地位置會在該工程第一次拍照時記住，之後 2 公里內自動選它。${SY?"公司的工程會跟著看板自動更新，不用自己改。":""}</p>${PJ.map((p,i)=>`<div class="pj"><label>工程名稱<input data-i="${i}" data-k="name" value="${esc(p.name)}"></label><label>地點<input data-i="${i}" data-k="place" value="${esc(p.place)}"></label><div class="act"><button class="b" data-loc="${i}">${p.lat!=null?"改用現在位置":"把現在位置設為工地"}</button><button class="b r" data-rm="${i}">移除</button></div><span class="n" style="margin:0">${p.lat!=null?`工地位置 ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`:"還沒記住工地位置"}</span></div>`).join("")}<button class="b" data-add style="width:100%">＋ 新增工程</button><div class="pj" style="margin-top:14px"><b>和同事用同一份工程清單</b><button class="b" data-share>分享我的清單</button><label>收到同事的清單連結，貼在這裡<input id="imp" placeholder="貼上連結" autocomplete="off"></label><button class="b" data-imp>加入清單</button><span class="n" id="im" style="margin:0" role="status"></span></div><p class="n">地址查詢使用 © OpenStreetMap 貢獻者的資料，查詢時會送出座標。${SY?"照片會自動上傳到公司雲端硬碟。":"照片和工程名稱只留在這支手機，不會上傳。"}</p>${SY?`<button class="b r" data-off>停止自動上傳</button>`:""}<p class="n">版本 ${VER}</p>`;if(!D.open)D.showModal()}
 $("#set").onclick=sets;
 $("#ds").oninput=e=>{const s=e.target.dataset;if(s.k){PJ[s.i][s.k]=e.target.value;ls.set("pj",PJ)}};
 $("#ds").onclick=e=>{const b=e.target.closest("button");if(!b)return;const s=b.dataset;
