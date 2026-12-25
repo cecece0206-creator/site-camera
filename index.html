@@ -77,7 +77,7 @@ dialog h2{margin:0;font-size:22px}.hd{display:flex;justify-content:space-between
 <script>
 {
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const VER="1225-2",SEED=[];
+const VER="1225-3",SEED=[];
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const TAGS=["施工中","缺失","已改善","工區現況","假設工程","材料查驗","職安衛生","完成"];
 let TAG=ls.get("tag",TAGS[0]),PJ=ls.get("pj",SEED),cur=ls.get("cur",""),manual=0,pos=null,addr=null,shots=[],stream=null,busy=false,posErr="",SY=ls.get("sy",null);
@@ -144,8 +144,10 @@ const need=s=>SY&&s.t>=SY.t&&(!s.up||(s.rev||0)!==(s.upRev||0)),done=s=>!need(s)
 function tray(){const n=shots.filter(s=>!done(s)).length,l=shots[shots.length-1];$("#tr span").textContent=n||"";$("#tr").style.backgroundImage=l?`url(${l.url})`:"none";$("#nt").disabled=!l;$("#tr").setAttribute("aria-label",`已拍照片，${n} 張${SY?"還沒上傳":"還沒存到相簿"}`)}
 const pidOf=p=>p.id&&p.id[0]!=="u"?p.id:"";
 async function keep(c,d){
-  const g=fresh(),p=P()||{id:"",name:""};burn(c,lines(d));
-  const raw=await (await jpg(c,.92)).arrayBuffer(),ex=exif(d,g,pidOf(p),p.name),out=new Uint8Array(raw.byteLength+ex.length),r=new Uint8Array(raw);
+  const g=fresh(),p=P()||{id:"",name:""},q=Math.min(1,1920/Math.max(c.width,c.height));
+  if(q<1){const n=document.createElement("canvas");n.width=Math.round(c.width*q);n.height=Math.round(c.height*q);const x=n.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(c,0,0,n.width,n.height);c.width=c.height=0;c=n}
+  burn(c,lines(d));
+  const raw=await (await jpg(c,.82)).arrayBuffer(),ex=exif(d,g,pidOf(p),p.name),out=new Uint8Array(raw.byteLength+ex.length),r=new Uint8Array(raw);
   out.set(r.subarray(0,2));out.set(ex,2);out.set(r.subarray(2),2+ex.length);
   const s={id:d.getTime()+"-"+Math.random().toString(36).slice(2,6),t:d.getTime(),pn:p.name,pid:pidOf(p),place:where(),lat:g?g.lat:null,lng:g?g.lng:null,up:0,tag:TAG,note:"",rev:0,img:0,buf:out.buffer,saved:0,name:`${d.getFullYear()-1911}${z(d.getMonth()+1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}_${p.name.replace(/[\\/:*?"<>|\s]/g,"").slice(0,24)}.jpg`};
   let warn="";try{await tx("readwrite",o=>o.put(s))}catch(e){warn="手機空間不足，這張請馬上存到相簿，關掉程式就會不見。"}
@@ -276,7 +278,7 @@ async function keepEdit(){
   if(!changed())return true;const s=E.s,mk=E.mk,redo=JSON.stringify(mk)!==JSON.stringify(s.mk||[]);
   try{if(redo){const src=s.raw0||s.buf;
       if(mk.length){if(!E.im)throw Error("照片還沒讀完");const i=E.im,c=document.createElement("canvas");c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext("2d");x.drawImage(i,0,0);paint(x,c.width,c.height,mk);
-        const n=new Uint8Array(await(await jpg(c,.92)).arrayBuffer()),o=new Uint8Array(src),L=o[2]===0xff&&o[3]===0xe1?2+(o[4]<<8|o[5]):0,out=new Uint8Array(n.length+L);out.set(n.subarray(0,2));out.set(o.subarray(2,2+L),2);out.set(n.subarray(2),2+L);s.raw0=src;s.buf=out.buffer}
+        const n=new Uint8Array(await(await jpg(c,.82)).arrayBuffer()),o=new Uint8Array(src),L=o[2]===0xff&&o[3]===0xe1?2+(o[4]<<8|o[5]):0,out=new Uint8Array(n.length+L);out.set(n.subarray(0,2));out.set(o.subarray(2,2+L),2);out.set(n.subarray(2),2+L);s.raw0=src;s.buf=out.buffer}
       else{s.buf=src;delete s.raw0}
       s.mk=mk;s.img=(s.img||0)+1;s.saved=0;URL.revokeObjectURL(s.url);wrap(s)}
     s.note=$("#en").value.trim();s.tag=$("#et").value;s.rev=(s.rev||0)+1;
